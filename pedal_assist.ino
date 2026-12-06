@@ -25,6 +25,7 @@ int digitalPotVal = 0;
 
 FastX9C102 Potentiometer;
 
+movingAvg throttle(10);   
 
 void setup() {
 
@@ -37,8 +38,9 @@ void setup() {
   // Reset potentiometer to known position (Step == 0).
   Potentiometer.Reset();
   pinMode(sensorPin, INPUT);
- //start throttle at lowest position
+  //set throttle to lowest position to start
   Potentiometer.JumpToStep(5);
+  throttle.begin();
   // Gives TimerCount a millisecond value to start with. millis() is the current
   // time in milliseconds since the Arduino booted up
   TimerCount = millis();
@@ -51,9 +53,9 @@ Serial.println(F(" complete."));
 
 
 void loop() {
- //Serial.print("time between pulses = "); Serial.println(timeBetweenPulses);
-   //Serial.print("pedal rpms = "); Serial.println(pedalRPMs);
- Serial.print("throttle position = "); Serial.println(throttle_position);
+  // Serial.print("time between pulses = "); Serial.println(timeBetweenPulses);
+  Serial.print("pedal rpms = "); Serial.println(pedalRPMs);
+ //Serial.print("throttle position = "); Serial.println(throttle_position);
 
   pinState = digitalRead(sensorPin); 
 
@@ -78,12 +80,12 @@ void loop() {
 
 
 
-    timeBetweenPulses= constrain(timeBetweenPulses, 120, 1000);
+
 
 //convert time between pulses into RPMs
     pedalRPMs= (60/((timeBetweenPulses*magnetNumber)/1000));
   //limit RPM values to human-useful range
-    pedalRPMs = constrain(pedalRPMs, 0, 90);
+
   
 
     //set throttle position according to how fast pedals are going
@@ -91,8 +93,10 @@ void loop() {
     Potentiometer.JumpToStep(throttle_position);*/
 
   throttle_position = map(pedalRPMs, 30, 90, 5, 27); 
+  //ebike throttles output 0.8-3.8V in normal operation. this constrain tries to keep the digital pot in that range
   throttle_position = constrain(throttle_position, 5, 25);
-  Potentiometer.JumpToStep(throttle_position);
+  int avg_throttle_position = throttle.reading(throttle_position);     // calculate the moving average
+  Potentiometer.JumpToStep(avg_throttle_position);
 
     // Sets a flag that we can use to tell if the speed has dropped
     // to zero
@@ -105,7 +109,7 @@ void loop() {
   }
   //set throttle to lowest position if pedaling drops below minimum speed
   else if (timeBetweenPulses>350){
-  Potentiometer.JumpToStep(5);
+  Potentiometer.JumpToStep(4);
   Serial.println("Pedaling has stopped.");
 
 }
