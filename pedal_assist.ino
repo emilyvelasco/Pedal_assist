@@ -3,19 +3,20 @@
 ///
 
 #include <FastX9CXXX.h>
+#include <movingAvg.h>
 
 #define X9_CS_PIN 3
 #define X9_UD_PIN 4
 #define X9_INC_PIN 5
 unsigned long TimerCount; 
 unsigned long previousTimerCount;
-unsigned long speedCheckTime;
+float timeBetweenPulses;
 
 int sensorPin = 8;
-int magnetNumber = 12;
+int magnetNumber = 5;
 int pinState = LOW;
 int oldpinState = LOW;
-int pedalRPMs = 0;
+float pedalRPMs = 0;
 int sawPulse = 1;
 
 int throttle_position;
@@ -24,28 +25,36 @@ int digitalPotVal = 0;
 
 FastX9C102 Potentiometer;
 
+
 void setup() {
 
  
-
   Serial.begin(9600);
+  Serial.println();
+  Serial.print(F("X9C102 Digital Potentiometer setup..."));
   Potentiometer.Setup(X9_CS_PIN, X9_UD_PIN, X9_INC_PIN);
   Serial.print("Initializing");
   // Reset potentiometer to known position (Step == 0).
   Potentiometer.Reset();
-
   pinMode(sensorPin, INPUT);
-
+ //start throttle at lowest position
+  Potentiometer.JumpToStep(5);
   // Gives TimerCount a millisecond value to start with. millis() is the current
   // time in milliseconds since the Arduino booted up
   TimerCount = millis();
   
   // Gives previousTimerCount a millisecond value to start with 
   previousTimerCount = millis(); 
-
+Serial.println(F(" complete."));
 }
 
+
+
 void loop() {
+ //Serial.print("time between pulses = "); Serial.println(timeBetweenPulses);
+   //Serial.print("pedal rpms = "); Serial.println(pedalRPMs);
+ Serial.print("throttle position = "); Serial.println(throttle_position);
+
   pinState = digitalRead(sensorPin); 
 
   // Checks to see if the sensor is reading high and if that's
@@ -65,17 +74,25 @@ void loop() {
     //r evolutions per second, which is multiplied by 60 to get RPMS
 
 
-    pedalRPMs = (((1000/(TimerCount - previousTimerCount))/magnetNumber)*60); 
+    timeBetweenPulses = (TimerCount - previousTimerCount); 
 
-    //limit RPM values to human-useful range
-    pedalRPMs= constrain(pedalRPMs, 20, 80);
+
+
+    timeBetweenPulses= constrain(timeBetweenPulses, 120, 1000);
+
+//convert time between pulses into RPMs
+    pedalRPMs= (60/((timeBetweenPulses*magnetNumber)/1000));
+  //limit RPM values to human-useful range
+    pedalRPMs = constrain(pedalRPMs, 0, 90);
+  
 
     //set throttle position according to how fast pedals are going
-    throttle_position = map(pedalRPMs, 20,80, 0, 30); 
-    Potentiometer.JumpToStep(throttle_position);
+   /* throttle_position = map(pedalRPMs, 250, 20, 0, 30); 
+    Potentiometer.JumpToStep(throttle_position);*/
 
-
-
+  throttle_position = map(pedalRPMs, 30, 90, 5, 27); 
+  throttle_position = constrain(throttle_position, 5, 25);
+  Potentiometer.JumpToStep(throttle_position);
 
     // Sets a flag that we can use to tell if the speed has dropped
     // to zero
@@ -86,34 +103,21 @@ void loop() {
     previousTimerCount = TimerCount; 
 
   }
+  //set throttle to lowest position if pedaling drops below minimum speed
+  else if (timeBetweenPulses>350){
+  Potentiometer.JumpToStep(5);
+  Serial.println("Pedaling has stopped.");
 
-  // Checks to see if speedCheckTime is less than current time in
-  // milliseconds. this is so the LCD only updates once a second
-  if (speedCheckTime <= millis()){ 
+}
 
-   
-    if (sawPulse == 1){ 
-
-
-      // Resets sawPulse to zero in preparation for the else statement
-      // below
-      sawPulse = 0; 
-    }
-
-
-    // Checks the time, adds 1 millisecond to it, and
-    // records it. this value is compared against the time in
-    // milliseconds above to see if a second has elapsed.
-    speedCheckTime = (millis()+10); 
-
-  }
 
 
   // Sets oldpinState to the last measured state from the sensor so it can be
   // used to see if that state has changed next time the loop runs
   oldpinState = pinState;
      //print shit for diagnostics
-  Serial.print("RPMs = ");Serial.print(pedalRPMs);
-  Serial.print(" Throttle position = ");Serial.println(throttle_position); 
-  
+
+  //Serial.print("RPMs = ");Serial.print(pedalRPMs);
+  //Serial.print(" Throttle position = ");Serial.println(throttle_position); 
+
 }
