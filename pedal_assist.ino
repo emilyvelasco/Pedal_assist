@@ -25,6 +25,7 @@ int digitalPotVal = 0;
 
 FastX9C102 Potentiometer;
 
+//rolling average of 10 to stabilize throttle
 movingAvg throttle(10);   
 
 void setup() {
@@ -34,26 +35,30 @@ void setup() {
   Serial.println();
   Serial.print(F("X9C102 Digital Potentiometer setup..."));
   Potentiometer.Setup(X9_CS_PIN, X9_UD_PIN, X9_INC_PIN);
-  Serial.print("Initializing");
+  //Serial.print("Initializing");
   // Reset potentiometer to known position (Step == 0).
   Potentiometer.Reset();
   pinMode(sensorPin, INPUT);
-  //set throttle to lowest position to start
+  //set throttle to lowest position to start (throttle position and potentiometer postion are =/=)
   Potentiometer.JumpToStep(5);
+ 
+ //initialize rolling average function
   throttle.begin();
+ 
   // Gives TimerCount a millisecond value to start with. millis() is the current
   // time in milliseconds since the Arduino booted up
   TimerCount = millis();
   
   // Gives previousTimerCount a millisecond value to start with 
   previousTimerCount = millis(); 
-Serial.println(F(" complete."));
+//Serial.println(F(" complete."));
 }
 
 
 
 void loop() {
-  // Serial.print("time between pulses = "); Serial.println(timeBetweenPulses);
+ //serial monitor stuff for troubleshooting 
+ // Serial.print("time between pulses = "); Serial.println(timeBetweenPulses);
   Serial.print("pedal rpms = "); Serial.println(pedalRPMs);
  //Serial.print("throttle position = "); Serial.println(throttle_position);
 
@@ -82,21 +87,18 @@ void loop() {
 
 
 
-//convert time between pulses into RPMs
+    //convert time between pulses into RPMs
     pedalRPMs= (60/((timeBetweenPulses*magnetNumber)/1000));
-  //limit RPM values to human-useful range
 
   
 
-    //set throttle position according to how fast pedals are going
-   /* throttle_position = map(pedalRPMs, 250, 20, 0, 30); 
-    Potentiometer.JumpToStep(throttle_position);*/
-
-  throttle_position = map(pedalRPMs, 30, 90, 5, 27); 
-  //ebike throttles output 0.8-3.8V in normal operation. this constrain tries to keep the digital pot in that range
-  throttle_position = constrain(throttle_position, 5, 25);
-  int avg_throttle_position = throttle.reading(throttle_position);     // calculate the moving average
-  Potentiometer.JumpToStep(avg_throttle_position);
+   //set throttle position according to how fast pedals are going
+   throttle_position = map(pedalRPMs, 30, 90, 5, 27); 
+    
+   //ebike throttles output 0.8-3.8V in normal operation. this constrain tries to keep the digital pot in that range
+   throttle_position = constrain(throttle_position, 5, 25);
+   int avg_throttle_position = throttle.reading(throttle_position);     // calculate the moving average
+   Potentiometer.JumpToStep(avg_throttle_position);
 
     // Sets a flag that we can use to tell if the speed has dropped
     // to zero
